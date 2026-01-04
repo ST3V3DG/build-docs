@@ -1,65 +1,314 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import {
+  CopyIcon,
+  FileIcon,
+  GlobeIcon,
+  Headphones,
+  ImageIcon,
+  RefreshCcwIcon,
+} from "lucide-react";
+import { useState } from "react";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import {
+  Message,
+  MessageAction,
+  MessageActions,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputActionAddAttachments,
+  PromptInputActionMenu,
+  PromptInputActionMenuContent,
+  PromptInputActionMenuTrigger,
+  PromptInputAttachment,
+  PromptInputAttachments,
+  PromptInputBody,
+  PromptInputButton,
+  PromptInputHeader,
+  PromptInputSelect,
+  PromptInputSelectContent,
+  PromptInputSelectItem,
+  PromptInputSelectTrigger,
+  PromptInputSelectValue,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputFooter,
+  PromptInputTools,
+  type PromptInputMessage,
+} from "@/components/ai-elements/prompt-input";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import {
+  Source,
+  Sources,
+  SourcesContent,
+  SourcesTrigger,
+} from "@/components/ai-elements/sources";
+import { useChat } from "@ai-sdk/react";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Header } from "@/components/header";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from "@/components/ai-elements/reasoning";
+import PromptInputActionSpeech from "@/components/prompt-input-action-speech";
+
+const models = [
+  {
+    name: "Nemotron 3.0 Nano 30B A3B",
+    value: "nvidia/nemotron-3-nano-30b-a3b:free",
+  },
+];
+
+type TranscriptionResult = {
+  text: string;
+  segments?: Array<{
+    start: number;
+    end: number;
+    text: string;
+  }>;
+  language: string;
+  dursoning: number;
+};
+
+export default function ChatBot() {
+  const [input, setInput] = useState<string>("");
+  const [selectedFile, setSelectedFile] = useState<File | null | undefined>(
+    null,
+  );
+  const [transcription, setTranscription] =
+    useState<TranscriptionResult | null>(null);
+  const [webSearch, setWebSearch] = useState(false);
+  const [model, setModel] = useState<string>(models[0].value);
+  const { messages, sendMessage, status, regenerate } = useChat();
+  const [initialInput, setInitialInput] = useState("");
+
+  const handleSubmit = (message: PromptInputMessage) => {
+    const hasText = Boolean(message.text);
+    const hasAttachments = Boolean(message.files?.length);
+    if (!(hasText || hasAttachments)) {
+      return;
+    }
+    sendMessage(
+      {
+        text: message.text || "Sent with attachments",
+        files: message.files,
+      },
+      {
+        body: {
+          model: model,
+          webSearch: webSearch,
+        },
+      },
+    );
+    setInput("");
+  };
+
+  const handleSpeechStart = () => {
+    setInitialInput(input);
+  };
+
+  // const handleSpeechChange = (transcript: string) => {
+  //   setInput(initialInput + transcript);
+  // };
+
+  const handleSpeechStop = (transcript: string) => {
+    setInput(initialInput + transcript);
+  };
+
+  const handleSpeechCancel = () => {
+    setInput(initialInput);
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <Header />
+        <div className="max-w-6xl mx-auto p-6 relative w-full h-[calc(100%-64px)]">
+          <div className="flex flex-col justify-end h-full px-6 relative">
+            <Conversation className="h-full">
+              <ConversationContent>
+                {messages.map((message) => (
+                  <div key={message.id}>
+                    {message.role === "assistant" &&
+                      message.parts.filter((part) => part.type === "source-url")
+                        .length > 0 && (
+                        <Sources>
+                          <SourcesTrigger
+                            count={
+                              message.parts.filter(
+                                (part) => part.type === "source-url",
+                              ).length
+                            }
+                          />
+                          {message.parts
+                            .filter((part) => part.type === "source-url")
+                            .map((part, i) => (
+                              <SourcesContent key={`${message.id}-${i}`}>
+                                <Source
+                                  key={`${message.id}-${i}`}
+                                  href={part.url}
+                                  title={part.url}
+                                />
+                              </SourcesContent>
+                            ))}
+                        </Sources>
+                      )}
+                    {message.parts.map((part, i) => {
+                      switch (part.type) {
+                        case "text":
+                          return (
+                            <Message
+                              key={`${message.id}-${i}`}
+                              from={message.role}
+                            >
+                              <MessageContent>
+                                <MessageResponse>{part.text}</MessageResponse>
+                              </MessageContent>
+                              {message.role === "assistant" &&
+                                i === messages.length - 1 && (
+                                  <MessageActions>
+                                    <MessageAction
+                                      onClick={() => regenerate()}
+                                      label="Retry"
+                                    >
+                                      <RefreshCcwIcon className="size-3" />
+                                    </MessageAction>
+                                    <MessageAction
+                                      onClick={() =>
+                                        navigator.clipboard.writeText(part.text)
+                                      }
+                                      label="Copy"
+                                    >
+                                      <CopyIcon className="size-3" />
+                                    </MessageAction>
+                                  </MessageActions>
+                                )}
+                            </Message>
+                          );
+                        case "reasoning":
+                          return (
+                            <Reasoning
+                              key={`${message.id}-${i}`}
+                              className="w-full"
+                              isStreaming={
+                                status === "streaming" &&
+                                i === message.parts.length - 1 &&
+                                message.id === messages.at(-1)?.id
+                              }
+                            >
+                              <ReasoningTrigger />
+                              <ReasoningContent>{part.text}</ReasoningContent>
+                            </Reasoning>
+                          );
+                        default:
+                          return null;
+                      }
+                    })}
+                  </div>
+                ))}
+                {status === "submitted" && (
+                  <Shimmer duration={3} spread={3}>
+                    Loading...
+                  </Shimmer>
+                )}
+              </ConversationContent>
+              <ConversationScrollButton />
+            </Conversation>
+            <PromptInput
+              onSubmit={handleSubmit}
+              className="mt-4"
+              globalDrop
+              multiple
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <PromptInputHeader>
+                <PromptInputAttachments>
+                  {(attachment) => <PromptInputAttachment data={attachment} />}
+                </PromptInputAttachments>
+              </PromptInputHeader>
+              <PromptInputBody>
+                <PromptInputTextarea
+                  onChange={(event) => setInput(event.target.value)}
+                  value={input}
+                />
+              </PromptInputBody>
+              <PromptInputFooter>
+                <PromptInputTools>
+                  <PromptInputActionMenu>
+                    <PromptInputActionMenuTrigger />
+                    <PromptInputActionMenuContent>
+                      <PromptInputActionAddAttachments
+                        name="documents"
+                        accept=".pdf,.doc,.docx,.txt,.csv,.ppt,.pptx,.xls,.xlsx,.pdf,.odt,.ods,.odp,.rtf,.html,.htm,.txt,.md,.json,.xml,.yml,.yaml,.csv,.tsv,.log,.sql,.toml,.env,.properties,.java,.class,.js,.ts,.jsx,.tsx,.py,.sh,.bat,.cmd,.ps1,.bash,.zsh,.fish,.zshrc,.vimrc,.gitconfig,.gitattributes,.gitignore,.dockerignore,.editorconfig,.c,.cpp,.h,.hpp,.cc,.cxx,.m,.mm,.go,.php,.php4,.php5,.php7,.php8,.pl,.pm,.t,.tt,.tm,.twig,.rb,.erb,.scala,.rs,.swift,.r,.lua,.perl,.pm6,.pl6,.pod,.pp,.ps,.v,.vh,.sv"
+                        icon={<FileIcon className="size-4 ml-2" />}
+                        label="Documents"
+                      />
+                      <PromptInputActionAddAttachments
+                        name="images"
+                        accept="image/*"
+                        icon={<ImageIcon className="size-4 ml-2" />}
+                        label="Images"
+                      />
+                      <PromptInputActionAddAttachments
+                        name="audios"
+                        accept="audio/*"
+                        icon={<Headphones className="size-4 ml-2" />}
+                        label="Audios"
+                      />
+                    </PromptInputActionMenuContent>
+                  </PromptInputActionMenu>
+                  <PromptInputActionMenu>
+                    <PromptInputActionSpeech
+                      onStart={handleSpeechStart}
+                      onStop={handleSpeechStop}
+                      onCancel={handleSpeechCancel}
+                    />
+                  </PromptInputActionMenu>
+                  <PromptInputButton
+                    variant={webSearch ? "default" : "ghost"}
+                    onClick={() => setWebSearch(!webSearch)}
+                  >
+                    <GlobeIcon className="size-4" />
+                  </PromptInputButton>
+                  <PromptInputSelect
+                    onValueChange={(value) => {
+                      setModel(value);
+                    }}
+                    value={model}
+                  >
+                    <PromptInputSelectTrigger>
+                      <PromptInputSelectValue />
+                    </PromptInputSelectTrigger>
+                    <PromptInputSelectContent>
+                      {models.map((model) => (
+                        <PromptInputSelectItem
+                          key={model.value}
+                          value={model.value}
+                        >
+                          {model.name}
+                        </PromptInputSelectItem>
+                      ))}
+                    </PromptInputSelectContent>
+                  </PromptInputSelect>
+                </PromptInputTools>
+                <PromptInputSubmit
+                  disabled={!input && !status}
+                  status={status}
+                />
+              </PromptInputFooter>
+            </PromptInput>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
