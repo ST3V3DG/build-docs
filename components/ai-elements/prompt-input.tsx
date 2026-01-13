@@ -635,17 +635,17 @@ export const PromptInput = ({
     if (!form) return;
     if (globalDrop) return; // when global drop is on, let the document-level handler own drops
 
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
+    const onDragOver = (event: DragEvent) => {
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
       }
     };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
+    const onDrop = (event: DragEvent) => {
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
       }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
+      if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+        add(event.dataTransfer.files);
       }
     };
     form.addEventListener("dragover", onDragOver);
@@ -659,17 +659,17 @@ export const PromptInput = ({
   useEffect(() => {
     if (!globalDrop) return;
 
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
+    const onDragOver = (event: DragEvent) => {
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
       }
     };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
+    const onDrop = (event: DragEvent) => {
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
       }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
+      if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+        add(event.dataTransfer.files);
       }
     };
     document.addEventListener("dragover", onDragOver);
@@ -841,25 +841,25 @@ export type PromptInputTextareaProps = ComponentProps<
 export const PromptInputTextarea = ({
   onChange,
   className,
-  placeholder = "What would you like to know?",
+  placeholder = "Let start crafting your ideas...",
   ...props
 }: PromptInputTextareaProps) => {
   const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
   const [isComposing, setIsComposing] = useState(false);
 
-  const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
-    if (e.key === "Enter") {
-      if (isComposing || e.nativeEvent.isComposing) {
+  const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (event) => {
+    if (event.key === "Enter") {
+      if (isComposing || event.nativeEvent.isComposing) {
         return;
       }
-      if (e.shiftKey) {
+      if (event.shiftKey) {
         return;
       }
-      e.preventDefault();
+      event.preventDefault();
 
       // Check if the submit button is disabled before submitting
-      const form = e.currentTarget.form;
+      const form = event.currentTarget.form;
       const submitButton = form?.querySelector(
         'button[type="submit"]',
       ) as HTMLButtonElement | null;
@@ -872,11 +872,11 @@ export const PromptInputTextarea = ({
 
     // Remove last attachment when Backspace is pressed and textarea is empty
     if (
-      e.key === "Backspace" &&
-      e.currentTarget.value === "" &&
+      event.key === "Backspace" &&
+      event.currentTarget.value === "" &&
       attachments.files.length > 0
     ) {
-      e.preventDefault();
+      event.preventDefault();
       const lastAttachment = attachments.files.at(-1);
       if (lastAttachment) {
         attachments.remove(lastAttachment.id);
@@ -911,9 +911,9 @@ export const PromptInputTextarea = ({
   const controlledProps = controller
     ? {
         value: controller.textInput.value,
-        onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
-          controller.textInput.setInput(e.currentTarget.value);
-          onChange?.(e);
+        onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
+          controller.textInput.setInput(event.currentTarget.value);
+          onChange?.(event);
         },
       }
     : {
@@ -1082,13 +1082,13 @@ interface SpeechRecognition extends EventTarget {
   lang: string;
   start(): void;
   stop(): void;
-  onstart: ((this: SpeechRecognition, ev: Event) => any) | null;
-  onend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onstart: ((this: SpeechRecognition, event: Event) => any) | null;
+  onend: ((this: SpeechRecognition, event: Event) => any) | null;
   onresult:
-    | ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => any)
+    | ((this: SpeechRecognition, event: SpeechRecognitionEvent) => any)
     | null;
   onerror:
-    | ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => any)
+    | ((this: SpeechRecognition, event: SpeechRecognitionErrorEvent) => any)
     | null;
 }
 

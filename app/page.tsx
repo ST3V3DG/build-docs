@@ -10,6 +10,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import {
+  AudioPlayerButton,
+  AudioPlayerDuration,
+  AudioPlayerProgress,
+  AudioPlayerProvider,
+  AudioPlayerTime,
+} from "@/components/ui/audio-player";
+import {
   Conversation,
   ConversationContent,
   ConversationScrollButton,
@@ -60,47 +67,107 @@ import {
   ReasoningTrigger,
 } from "@/components/ai-elements/reasoning";
 import PromptInputActionSpeech from "@/components/prompt-input-action-speech";
+import type { FileUIPart } from "ai";
+import Image from "next/image";
 
 const models = [
   {
-    name: "Nemotron 3.0 Nano 30B A3B",
-    value: "nvidia/nemotron-3-nano-30b-a3b:free",
+    name: "Nemotron nano 12b v2 VL",
+    value: "nvidia/nemotron-nano-12b-v2-vl:free",
+  },
+  {
+    name: "Qwen 2.5 VL 7b Instruct",
+    value: "qwen/qwen-2.5-vl-7b-instruct:free",
   },
 ];
 
-type TranscriptionResult = {
-  text: string;
-  segments?: Array<{
-    start: number;
-    end: number;
-    text: string;
-  }>;
-  language: string;
-  dursoning: number;
-};
-
 export default function ChatBot() {
   const [input, setInput] = useState<string>("");
-  const [selectedFile, setSelectedFile] = useState<File | null | undefined>(
-    null,
-  );
-  const [transcription, setTranscription] =
-    useState<TranscriptionResult | null>(null);
   const [webSearch, setWebSearch] = useState(false);
   const [model, setModel] = useState<string>(models[0].value);
   const { messages, sendMessage, status, regenerate } = useChat();
   const [initialInput, setInitialInput] = useState("");
 
-  const handleSubmit = (message: PromptInputMessage) => {
+  const transcribeAudioFiles = async (audioFiles: FileUIPart[]) => {
+    const formData = new FormData();
+
+    const filesToUpload = await Promise.all(
+      audioFiles.map(async (file) => {
+        const response = await fetch(file.url);
+        const blob = await response.blob();
+        return new File([blob], file.filename || "audio", {
+          type: file.mediaType,
+        });
+      }),
+    );
+
+    filesToUpload.forEach((file) => {
+      formData.append("audio", file);
+    });
+
+    try {
+      const response = await fetch("/api/audio", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Transcription request failed:", errorText);
+        // TODO: show a toast to the user
+        return [];
+      }
+
+      const transcriptions = await response.json();
+      return transcriptions;
+    } catch (error) {
+      console.error("Error during transcription fetch:", error);
+      return [];
+    }
+  };
+
+  async function handleSubmit(message: PromptInputMessage) {
     const hasText = Boolean(message.text);
     const hasAttachments = Boolean(message.files?.length);
     if (!(hasText || hasAttachments)) {
       return;
     }
+
+    let submissionText = message.text || "";
+    const otherAttachments: FileUIPart[] = [];
+    const audioAttachments: FileUIPart[] = [];
+
+    if (message.files?.length) {
+      for (const file of message.files) {
+        if (file.mediaType?.startsWith("audio/")) {
+          audioAttachments.push(file);
+        } else {
+          otherAttachments.push(file);
+        }
+      }
+    }
+
+    if (audioAttachments.length > 0) {
+      const transcriptions = await transcribeAudioFiles(audioAttachments);
+
+      const transcriptionText = transcriptions
+        .map((transcription: { text: string }) => transcription.text)
+        .join("\n\n");
+
+      if (transcriptionText) {
+        submissionText =
+          (submissionText ? `${submissionText} \n\n` : "") + transcriptionText;
+      }
+    }
+
+    if (!submissionText.trim() && otherAttachments.length === 0) {
+      return;
+    }
+
     sendMessage(
       {
-        text: message.text || "Sent with attachments",
-        files: message.files,
+        text: submissionText || "Sent with attachments",
+        files: otherAttachments,
       },
       {
         body: {
@@ -110,7 +177,7 @@ export default function ChatBot() {
       },
     );
     setInput("");
-  };
+  }
 
   const handleSpeechStart = () => {
     setInitialInput(input);
@@ -152,10 +219,10 @@ export default function ChatBot() {
                           />
                           {message.parts
                             .filter((part) => part.type === "source-url")
-                            .map((part, i) => (
-                              <SourcesContent key={`${message.id}-${i}`}>
+                            .map((part, index) => (
+                              <SourcesContent key={`${message.id}-${index}`}>
                                 <Source
-                                  key={`${message.id}-${i}`}
+                                  key={`${message.id}-${index}`}
                                   href={part.url}
                                   title={part.url}
                                 />
@@ -163,19 +230,77 @@ export default function ChatBot() {
                             ))}
                         </Sources>
                       )}
-                    {message.parts.map((part, i) => {
+                    {message.parts.map((part, index) => {
                       switch (part.type) {
+                        case "file":
+                          if (part.mediaType?.startsWith("image/")) {
+                            return (
+                              <div
+                                key={`${message.id}-${index}`}
+                                className="flex max-h-96 w-60 items-center justify-center overflow-hidden rounded-md border ml-auto mb-2"
+                              >
+                                <Image
+                                  alt={part.filename || "attachment preview"}
+                                  className="max-h-full max-w-full object-contain"
+                                  height={384}
+                                  src={part.url}
+                                  width={448}
+                                />
+                              </div>
+                            );
+                          } else if (part.mediaType?.startsWith("audio/")) {
+                            return (
+                              <div
+                                className="w-full max-w-80 ml-auto"
+                                key={`${message.id}-${index}`}
+                              >
+                                <AudioPlayerProvider>
+                                  <div className="flex items-center gap-4">
+                                    <AudioPlayerButton
+                                      item={{
+                                        id: index,
+                                        src: part.url,
+                                        data: { title: part.filename },
+                                      }}
+                                    />
+                                    <span className="text-sm">
+                                      {part.filename}
+                                    </span>
+                                  </div>
+                                  <AudioPlayerProgress className="w-full" />
+                                  <div className="flex gap-2 text-sm">
+                                    <AudioPlayerTime />
+                                    <span>/</span>
+                                    <AudioPlayerDuration />
+                                  </div>
+                                </AudioPlayerProvider>
+                              </div>
+                            );
+                          } else {
+                            return (
+                              <div className="ml-auto mb-4 border rounded-md max-w-80 space-y-1 p-4">
+                                <h4 className="truncate font-semibold text-sm leading-none">
+                                  {part.filename}
+                                </h4>
+                                {part.mediaType && (
+                                  <p className="truncate font-mono text-muted-foreground text-xs">
+                                    {part.mediaType}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
                         case "text":
                           return (
                             <Message
-                              key={`${message.id}-${i}`}
+                              key={`${message.id}-${index}`}
                               from={message.role}
                             >
                               <MessageContent>
                                 <MessageResponse>{part.text}</MessageResponse>
                               </MessageContent>
                               {message.role === "assistant" &&
-                                i === messages.length - 1 && (
+                                index === messages.length - 1 && (
                                   <MessageActions>
                                     <MessageAction
                                       onClick={() => regenerate()}
@@ -198,11 +323,11 @@ export default function ChatBot() {
                         case "reasoning":
                           return (
                             <Reasoning
-                              key={`${message.id}-${i}`}
+                              key={`${message.id}-${index}`}
                               className="w-full"
                               isStreaming={
                                 status === "streaming" &&
-                                i === message.parts.length - 1 &&
+                                index === message.parts.length - 1 &&
                                 message.id === messages.at(-1)?.id
                               }
                             >

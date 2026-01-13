@@ -128,11 +128,11 @@
 	}
 	
 	::-webkit-scrollbar-track {
-		background: var(--border);
+		background: var(--muted);
 	}
   
 	::-webkit-scrollbar-thumb {
-		background: var(--muted);
+		background: var(--border);
 	}
   
 	::-webkit-scrollbar-thumb:hover {

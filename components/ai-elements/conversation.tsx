@@ -2,10 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ArrowDownIcon } from "lucide-react";
+import { ArrowDownIcon, FileIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
+import Image from "next/image";
+import type { FileUIPart } from "ai";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;
 
@@ -50,7 +52,7 @@ export const ConversationEmptyState = ({
   <div
     className={cn(
       "flex size-full flex-col items-center justify-center gap-3 p-8 text-center",
-      className
+      className,
     )}
     {...props}
   >
@@ -85,7 +87,7 @@ export const ConversationScrollButton = ({
       <Button
         className={cn(
           "absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full",
-          className
+          className,
         )}
         onClick={handleScrollToBottom}
         size="icon"
@@ -96,5 +98,48 @@ export const ConversationScrollButton = ({
         <ArrowDownIcon className="size-4" />
       </Button>
     )
+  );
+};
+
+export type MessageAttachmentProps = {
+  file: FileUIPart;
+};
+
+export const MessageAttachment = ({ file }: MessageAttachmentProps) => {
+    const isImage = file.mediaType?.startsWith("image/");
+
+  return (
+    <div className="border rounded-lg p-2 flex items-center gap-2 bg-secondary/10 max-w-xs">
+      {isImage && file.url ? (
+        <Image
+          src={file.url}
+          alt={file.filename || "image attachment"}
+          width={40}
+          height={40}
+          className="rounded"
+        />
+      ) : (
+        <FileIcon className="size-6 text-muted-foreground" />
+      )}
+      <span className="text-sm truncate text-muted-foreground">
+        {file.filename || "attachment"}
+      </span>
+    </div>
+  );
+};
+
+export type MessageAttachmentsProps = {
+  files: FileUIPart[];
+};
+
+export const MessageAttachments = ({ files }: MessageAttachmentsProps) => {
+  if (!files || files.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-2 mb-2">
+      {files.map((file, index) => (
+        <MessageAttachment key={index} file={file} />
+      ))}
+    </div>
   );
 };
